@@ -21,6 +21,29 @@ do {
     precondition(error.status == 409 && error.code == "conflict" && error.message == "Stale revision")
 }
 
+let filters = [FieldFilter(field: "due", op: .gte, value: .string("2026-01-01"))]
+let resolve = ["owner.team"]
+let page = try await client.listItems(.init(contentTypeID: id, filters: filters, resolve: resolve))
+precondition(page.items[0].references?.first?.title == "Design")
+let resolved = try await client.getItem(id, revision: 1, resolve: resolve)
+precondition(resolved.references?.first?.revision == 3)
+let summary = try await client.aggregateItems(.init(contentTypeID: id, filters: filters, groupBy: "owner", sum: "price"))
+precondition(summary.truncated && summary.groups[0].sum == "9007199254740993.50")
+let batch = try await client.writeItems([
+    .init(key: "new", item: item), .init(key: "edit", item: item, id: id, expectedRevision: 1)
+])
+precondition(batch.results[0].id == id && batch.results[1].error?.code == "conflict")
+let catalog = try await client.listSkills(cursor: id, drafts: true)
+let skill = try await client.getSkill(catalog.items[0].id, revision: 2)
+precondition(skill.schemas[0].fields[0].type == .date)
+let saved = try await client.saveSkill(.init(
+    name: skill.name, description: skill.description, instructions: skill.instructions, dependencies: skill.dependencies
+))
+let published = try await client.publishSkill(id, expectedRevision: saved.revision)
+precondition(published.published)
+let archived = try await client.archiveSkill(id, expectedRevision: saved.revision)
+precondition(archived.archived)
+
 _ = try await client.listItems(.init(query: "A+B & café"))
 do {
     _ = try await client.listItems(.init(query: "redirect"))

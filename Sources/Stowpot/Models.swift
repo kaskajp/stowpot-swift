@@ -20,12 +20,19 @@ public struct ItemListOptions: Sendable {
     public let query: String?
     public let archived: Bool?
     public let contentTypeID: UUID?
+    public let filters: [FieldFilter]
+    public let resolve: [String]
 
-    public init(page: PageOptions = .init(), query: String? = nil, archived: Bool? = nil, contentTypeID: UUID? = nil) {
+    public init(
+        page: PageOptions = .init(), query: String? = nil, archived: Bool? = nil,
+        contentTypeID: UUID? = nil, filters: [FieldFilter] = [], resolve: [String] = []
+    ) {
         self.page = page
         self.query = query
         self.archived = archived
         self.contentTypeID = contentTypeID
+        self.filters = filters
+        self.resolve = resolve
     }
 }
 
@@ -83,6 +90,7 @@ public struct ItemSummary: Decodable, Sendable {
     public let createdAt: Date
     public let updatedAt: Date
     public let archivedAt: Date?
+    public let references: [ItemReference]?
 }
 
 public struct Item: Decodable, Sendable {
@@ -94,11 +102,12 @@ public struct Item: Decodable, Sendable {
     public let createdAt: Date
     public let updatedAt: Date
     public let archivedAt: Date?
+    public let references: [ItemReference]?
     public let content: Content
 }
 
 public struct Field: Codable, Sendable {
-    public enum Kind: String, Codable, Sendable { case text, number, boolean, choice, reference }
+    public enum Kind: String, Codable, Sendable { case text, number, boolean, choice, reference, date }
 
     public let key: String
     public let type: Kind

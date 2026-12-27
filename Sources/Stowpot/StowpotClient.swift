@@ -31,6 +31,7 @@ public enum StowpotClientError: LocalizedError, Equatable, Sendable {
 
 /// A reusable, server-side client for the Stowpot REST API.
 public struct StowpotClient: Sendable {
+    private static let skillsPath = "/v1/skills"
     private static let itemsPath = "/v1/items"
     private static let contentTypesPath = "/v1/content-types"
     private static let session: URLSession = {
@@ -74,13 +75,25 @@ public struct StowpotClient: Sendable {
         let query = pageQuery(options.page) + [
             ("q", options.query),
             ("archived", options.archived?.description),
-            ("content_type_id", options.contentTypeID.map(uuidString))
+            ("content_type_id", options.contentTypeID.map(uuidString)),
+            ("filters", try queryArray(options.filters)),
+            ("resolve", try queryArray(options.resolve))
         ]
         return try await send("GET", Self.itemsPath, query: query)
     }
 
-    public func getItem(_ id: UUID, revision: Int? = nil) async throws -> Item {
-        try await send("GET", itemPath(id), query: [("revision", revision.map(String.init))])
+    public func getItem(_ id: UUID, revision: Int? = nil, resolve: [String] = []) async throws -> Item {
+        try await send("GET", itemPath(id), query: [
+            ("revision", revision.map(String.init)), ("resolve", queryArray(resolve))
+        ])
+    }
+
+    public func aggregateItems(_ input: AggregateInput) async throws -> AggregateResult {
+        try await send("POST", Self.itemsPath + "/aggregate", body: input)
+    }
+
+    public func writeItems(_ entries: [BatchEntry]) async throws -> BatchResult {
+        try await send("POST", Self.itemsPath + "/batch", body: Batch(entries: entries))
     }
 
     public func createItem(_ item: ItemInput, idempotencyKey: String? = nil) async throws -> Item {
@@ -117,6 +130,33 @@ public struct StowpotClient: Sendable {
 
     public func reviseContentType(_ id: UUID, expectedVersion: Int, schema: TypeInput) async throws -> ContentType {
         try await send("PUT", typePath(id), body: TypeRevision(expectedVersion: expectedVersion, schema: schema))
+    }
+
+    public func listSkills(cursor: UUID? = nil, drafts: Bool? = nil) async throws -> Page<SkillSummary> {
+        try await send("GET", Self.skillsPath, query: [
+            ("cursor", cursor.map(uuidString)), ("drafts", drafts?.description)
+        ])
+    }
+
+    public func getSkill(_ id: UUID, revision: Int? = nil) async throws -> Skill {
+        try await send("GET", "\(Self.skillsPath)/\(uuidString(id))", query: [("revision", revision.map(String.init))])
+    }
+
+    public func saveSkill(_ draft: SkillDraft) async throws -> Skill {
+        try await send("POST", Self.skillsPath, body: draft)
+    }
+
+    public func publishSkill(_ id: UUID, expectedRevision: Int) async throws -> Skill {
+        try await send("POST", Self.skillsPath + "/publish", body: Approval(id: id, expectedRevision: expectedRevision))
+    }
+
+    public func archiveSkill(_ id: UUID, expectedRevision: Int) async throws -> Skill {
+        try await send("POST", Self.skillsPath + "/archive", body: Approval(id: id, expectedRevision: expectedRevision))
+    }
+
+    private func queryArray<T: Encodable>(_ values: [T]) throws -> String? {
+        guard !values.isEmpty else { return nil }
+        return try String(decoding: JSONEncoder().encode(values), as: UTF8.self)
     }
 
     private func send<Response: Decodable>(
@@ -190,6 +230,15 @@ public struct StowpotClient: Sendable {
 
     private func pageQuery(_ options: PageOptions) -> [(String, String?)] {
         [("cursor", options.cursor.map(uuidString)), ("limit", options.limit.map(String.init))]
+    }
+
+    private struct Batch: Encodable {
+        let entries: [BatchEntry]
+    }
+
+    private struct Approval: Encodable {
+        let id: UUID
+        let expectedRevision: Int
     }
 
     private struct ItemRevision: Encodable {

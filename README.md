@@ -7,7 +7,7 @@ A Swift 6 client for the Stowpot REST API with no external package dependencies.
 Add the SwiftPM dependency:
 
 ```swift
-.package(url: "https://github.com/kaskajp/stowpot-swift.git", from: "0.1.0")
+.package(url: "https://github.com/kaskajp/stowpot-swift.git", from: "0.2.0")
 ```
 
 Add `.product(name: "Stowpot", package: "stowpot-swift")` to your target dependencies.
@@ -41,4 +41,4 @@ The [Vapor blog starter](Examples/VaporBlog) serves only published posts and kee
 
 Run `swift test` from the package root.
 
-This release comes from [Stowpot source commit `e5ab53e6261e`](https://github.com/kaskajp/stowpot/tree/e5ab53e6261ea8bfd842b3aa104d7e546a30a055/sdks/swift).
+This release comes from [Stowpot source commit `495188d9552d`](https://github.com/kaskajp/stowpot/tree/495188d9552d6b6b0e5c4c30458551de91211480/sdks/swift).
